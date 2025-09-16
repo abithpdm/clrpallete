@@ -1,0 +1,4 @@
+Create a website where when a user drops in a picture the website will show the color pallete in the image
+show 10 colors and color pallete should display like a strip
+show upto 10 colors in the picture
+dsiplay the dominant colors , the main use of the application is for the movie makers who want to drop any screenshots of a movie and find its color pallete

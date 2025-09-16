@@ -1,19 +1,249 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<title>My static Space</title>
-		<link rel="stylesheet" href="style.css" />
-	</head>
-	<body>
-		<div class="card">
-			<h1>Welcome to your static Space!</h1>
-			<p>You can modify this app directly by editing <i>index.html</i> in the Files and versions tab.</p>
-			<p>
-				Also don't forget to check the
-				<a href="https://huggingface.co/docs/hub/spaces" target="_blank">Spaces documentation</a>.
-			</p>
-		</div>
-	</body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Color Palette Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .dropzone {
+            border: 2px dashed #9CA3AF;
+            transition: all 0.3s ease;
+        }
+        .dropzone.active {
+            border-color: #3B82F6;
+            background-color: #EFF6FF;
+        }
+        .color-box {
+            transition: transform 0.3s ease;
+        }
+        .color-box:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-12">
+        <div class="max-w-3xl mx-auto text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-800 mb-4">Image Color Palette Generator</h1>
+            <p class="text-lg text-gray-600">Drop an image below to extract its dominant colors</p>
+        </div>
+
+        <div class="max-w-2xl mx-auto">
+            <div id="dropzone" class="dropzone rounded-xl p-12 text-center cursor-pointer mb-8">
+                <div class="flex flex-col items-center justify-center space-y-4">
+                    <i data-feather="upload" class="w-12 h-12 text-gray-400"></i>
+                    <h3 class="text-xl font-medium text-gray-700">Drag & drop your image here</h3>
+                    <p class="text-gray-500">or click to browse files</p>
+                    <input type="file" id="fileInput" class="hidden" accept="image/*">
+                </div>
+            </div>
+
+            <div id="imagePreviewContainer" class="hidden mb-8">
+                <div class="flex justify-center">
+                    <img id="imagePreview" class="max-h-96 rounded-lg shadow-lg" />
+                </div>
+            </div>
+
+            <div id="paletteContainer" class="hidden">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6 text-center">Color Palette</h2>
+                <div id="paletteColors" class="flex rounded-lg overflow-hidden shadow-lg mb-8 h-32 w-full"></div>
+                
+                <div class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-lg font-medium text-gray-800 mb-4">Color Codes</h3>
+                    <div id="colorCodes" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4"></div>
+                </div>
+            </div>
+
+            <div id="errorMessage" class="hidden bg-red-50 border-l-4 border-red-500 p-4 mb-8">
+                <div class="flex items-center">
+                    <i data-feather="alert-triangle" class="text-red-500 mr-2"></i>
+                    <p class="text-red-700 font-medium" id="errorText"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        feather.replace();
+        
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const imagePreviewContainer = document.getElementById('imagePreviewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const paletteContainer = document.getElementById('paletteContainer');
+        const paletteColors = document.getElementById('paletteColors');
+        const colorCodes = document.getElementById('colorCodes');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+
+        // Handle drag and drop events
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, highlight, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, unhighlight, false);
+        });
+
+        function highlight() {
+            dropzone.classList.add('active');
+        }
+
+        function unhighlight() {
+            dropzone.classList.remove('active');
+        }
+
+        // Handle dropped files
+        dropzone.addEventListener('drop', handleDrop, false);
+        dropzone.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', function() {
+            if (this.files.length) {
+                handleFiles(this.files);
+            }
+        });
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length) {
+                handleFiles(files);
+            }
+        }
+
+        function handleFiles(files) {
+            const file = files[0];
+            if (!file.type.match('image.*')) {
+                showError('Please upload an image file (JPEG, PNG, etc.)');
+                return;
+            }
+
+            errorMessage.classList.add('hidden');
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+                imagePreviewContainer.classList.remove('hidden');
+                extractColors(e.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+
+        function extractColors(imageSrc) {
+            // Clear previous results
+            paletteColors.innerHTML = '';
+            colorCodes.innerHTML = '';
+            
+            // Create a temporary image to process
+            const img = new Image();
+            img.crossOrigin = 'Anonymous';
+            img.src = imageSrc;
+            
+            img.onload = function() {
+                // Create a canvas to analyze the image
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0, img.width, img.height);
+                
+                // Get image data
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                
+                // Simple color extraction (for demo purposes)
+                // In a real app, you might want to use a more sophisticated algorithm
+                const colors = getDominantColors(imageData, 10);
+                
+                // Display the colors
+                displayPalette(colors);
+                
+                // Show the palette container
+                paletteContainer.classList.remove('hidden');
+            };
+        }
+
+        function getDominantColors(imageData, count = 10) {
+            // This is a simplified version - consider using a proper color quantization library
+            const colorMap = {};
+            const step = 50; // Sample every 50th pixel for performance
+            
+            for (let i = 0; i < imageData.length; i += 4 * step) {
+                const r = imageData[i];
+                const g = imageData[i + 1];
+                const b = imageData[i + 2];
+                const key = `${r},${g},${b}`;
+                
+                colorMap[key] = colorMap[key] ? colorMap[key] + 1 : 1;
+            }
+            
+            // Sort colors by frequency
+            const sortedColors = Object.entries(colorMap)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, count)
+                .map(([color]) => {
+                    const [r, g, b] = color.split(',').map(Number);
+                    return { r, g, b };
+                });
+            
+            return sortedColors;
+        }
+
+        function displayPalette(colors) {
+            colors.forEach((color, index) => {
+                const hex = rgbToHex(color.r, color.g, color.b);
+                
+                // Create color box
+                const colorBox = document.createElement('div');
+                colorBox.className = `color-box flex-1 flex items-end justify-center ${index === 0 ? 'rounded-l-lg' : ''} ${index === colors.length - 1 ? 'rounded-r-lg' : ''}`;
+                colorBox.style.backgroundColor = hex;
+                colorBox.innerHTML = `
+                    <span class="text-white font-medium text-sm bg-black bg-opacity-30 px-2 py-1 rounded mb-2">${hex}</span>
+                `;
+                paletteColors.appendChild(colorBox);
+                
+                // Create color code card
+                const colorCard = document.createElement('div');
+                colorCard.className = 'bg-gray-50 rounded p-4';
+                colorCard.innerHTML = `
+                    <div class="flex items-center mb-2">
+                        <div class="w-8 h-8 rounded mr-3" style="background-color: ${hex};"></div>
+                        <span class="font-mono font-medium">${hex}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                            <div class="text-gray-500">RGB</div>
+                            <div class="font-mono">${color.r}, ${color.g}, ${color.b}</div>
+                        </div>
+                    </div>
+                `;
+                colorCodes.appendChild(colorCard);
+            });
+        }
+
+        function rgbToHex(r, g, b) {
+            return '#' + [r, g, b].map(x => {
+                const hex = x.toString(16);
+                return hex.length === 1 ? '0' + hex : hex;
+            }).join('');
+        }
+    </script>
+</body>
 </html>
